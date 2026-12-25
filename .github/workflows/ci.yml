@@ -1,0 +1,56 @@
+name: Verify Safety Kit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      TLA_TOOLS_VERSION: "v1.7.4"
+      TLA_TOOLS_SHA256: "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+      PYTHONDONTWRITEBYTECODE: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up OpenJDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download and verify pinned tla2tools.jar v1.7.4
+        run: |
+          mkdir -p "${{ runner.temp }}/tlc"
+          JAR="${{ runner.temp }}/tlc/tla2tools.jar"
+          curl -fsSL "https://github.com/tlaplus/tlaplus/releases/download/${TLA_TOOLS_VERSION}/tla2tools.jar" -o "$JAR"
+          echo "${TLA_TOOLS_SHA256}  ${JAR}" | sha256sum -c -
+          echo "TLA_TOOLS_JAR=${JAR}" >> "$GITHUB_ENV"
+
+      - name: Install test dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pytest==9.2.0 hypothesis==6.170.13
+
+      - name: Run full safety kit test suite and TLC model checking
+        run: |
+          mkdir -p "${{ runner.temp }}/pytest_tmp"
+          export TMPDIR="${{ runner.temp }}/pytest_tmp"
+          python3 -B -m pytest -q -p no:cacheprovider
+
+      - name: Verify receipts CLI exit codes on demo journal
+        run: |
+          python3 tools/money_hash_chain.py --verify-only --path examples/demo_receipts_chain.jsonl
+          set +e
+          python3 tools/money_hash_chain.py --verify-only --path "${{ runner.temp }}/missing.jsonl" >/dev/null
+          rc_missing=$?
+          set -e
+          test "$rc_missing" -eq 3

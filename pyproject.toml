@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brae-safety-kit"
+version = "0.1.0"
+description = "Verifiable agent-safety infrastructure: fail-closed stop gate, SHA-256 hash-chained receipts and approval journal, and 26 TLA+ safety specs with 174 mutant configs."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.2.0",
+  "hypothesis==6.170.13",
+]
+
+[project.scripts]
+brae-kill-check = "kill_check:main"
+brae-verify-receipts = "money_hash_chain:main"
+brae-verify-approvals = "config_change_journal:main"
+
+[tool.setuptools]
+package-dir = { "" = "tools" }
+py-modules = [
+  "paths",
+  "kill_gate",
+  "kill_check",
+  "money_hash_chain",
+  "config_change_journal",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["tools"]
+testpaths = [
+  "tests",
+  "tools/tests/ci/unit",
+  "tools/kill_gate_fv",
+]
+python_files = ["test_*.py", "pbt_*.py"]
+addopts = ["-p", "no:cacheprovider"]
